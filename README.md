@@ -14,6 +14,20 @@ Learn more about how to set up the Buildkite SDK for each langauge, and use it t
 
 In v0.4.0 we introduced type generation from Buildkite's [Pipeline Schema](https://github.com/buildkite/pipeline-schema). You can find a list of breaking changes [here](./docs/v0.0.4-breaking-changes.md).
 
+## Upgrading to v0.13.0
+
+In the Go SDK, `CommandStep.Concurrency` can now be an integer or an object, so its type changed from `*int` to `*buildkite.CommandStepConcurrency`:
+
+```go
+// Before
+Concurrency: &limit,
+
+// After
+Concurrency: &buildkite.CommandStepConcurrency{Int: &limit},
+```
+
+Code that reads the field must handle both forms: `Int` for an integer, or `CommandStepConcurrency` for an object. The serialized integer syntax is unchanged, so `{"concurrency": 2}` still works.
+
 ## Development
 
 ### Prerequisites
@@ -90,7 +104,7 @@ The type generator automatically fetches the latest schema from the `main` branc
 - `sdk/python/src/buildkite_sdk/schema.py`
 - `sdk/go/sdk/buildkite/`
 
-Go regeneration deletes every `.go` file in `sdk/go/sdk/buildkite/` except `conditionals.go`, which is hand-written. If you add another hand-written file there, add it to the exclusion in the `gen:types-go` target in `project.json`.
+Go regeneration deletes every `.go` file in `sdk/go/sdk/buildkite/` except `conditionals.go` and `unmarshal.go`, which are hand-written. If you add another hand-written file there, add it to the exclusion in the `gen:types-go` target in `project.json`.
 
 C# and Ruby types are not generated. When the schema changes, update `sdk/csharp/src/Buildkite.Sdk/Schema/` by hand.
 
