@@ -203,17 +203,31 @@ troubleshooting in the internal [SDK release guide](https://app.notion.com/p/bui
 
 1.  Tag the merged release and push the tags.
 
-    Update local `main` and compare the release PR's merge commit with the
-    reviewed release commit:
+    Stay on the release branch, fetch without pruning the unpublished local
+    tags, and compare the release PR's merge commit with the reviewed release
+    commit:
 
     ```bash
-    git switch main
-    git pull --ff-only
-    git diff <reviewed-release-sha> <release-merge-sha>
+    git fetch --no-tags --no-prune --no-prune-tags origin main
+    git diff --exit-code <reviewed-release-sha> <release-merge-sha>
     ```
 
     The diff must be empty. Otherwise, stop and review the differences before
     continuing. Use the PR's actual merge SHA, not a later commit on `main`.
+
+    A squash or rebase merge rewrites the release commit, so local `main`
+    cannot fast-forward. After verifying the trees match, confirm the working
+    tree is clean and local `main` has no unrelated work. While still on the
+    release branch, realign local `main` with the remote and switch to it:
+
+    ```bash
+    git status --short
+    git branch -f main origin/main
+    git switch main
+    ```
+
+    The status command must produce no output before you continue. Keep the
+    release branch as a reference to the original reviewed commit.
 
     If the merge changed the commit SHA, recreate each new, unpublished local
     annotated tag at the merge commit. First confirm that none of these tags
