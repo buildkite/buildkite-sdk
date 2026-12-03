@@ -126,6 +126,10 @@ Each SDK has its own version and `sdk/<language>/v<version>` tag. Always use
 `release:create`; do not run `nx release` directly. The local command creates
 the release commit and tags. Buildkite publishes the packages.
 
+Buildkite maintainers can find credential renewal instructions and operational
+troubleshooting in the internal [SDK release guide](https://app.notion.com/p/buildkite/Release-the-Buildkite-SDKs-42bb8dbc2c89816092d8c5ca84f1a484)
+(Notion access required).
+
 1.  Prepare the repository.
 
     Start from the latest `main`, then confirm the working tree is clean:
@@ -181,24 +185,75 @@ the release commit and tags. Buildkite publishes the packages.
     Discard the generated release with `git reset --hard origin/main`. The next
     `release:create` run removes its unpushed SDK tags.
 
-1.  Push the commit and tags.
+1.  Merge the release through a pull request.
 
-    ```bash
-    git push --atomic --follow-tags origin main
-    ```
-
-    The atomic push prevents release tags from landing if `main` moved after
-    the release was created.
-
-1.  Publish from Buildkite.
-
-    Get the release commit SHA:
+    Branch protection requires a pull request and passing CI. Do not push
+    directly to `main`, even if the release helper suggests it. Record the
+    reviewed release commit SHA, then create and push a release branch without
+    tags (replace `<release-name>` with a name for this release):
 
     ```bash
     git rev-parse HEAD
+    git switch -c release/<release-name>
+    git -c push.followTags=false push -u origin HEAD
     ```
 
-    Manually trigger the **SDK Release Pipeline** against that exact commit.
+    Open a pull request, wait for CI, and merge it. Keep the release tags local
+    until the final merge commit is known.
+
+1.  Tag the merged release and push the tags.
+
+    Stay on the release branch, fetch without pruning the unpublished local
+    tags, and compare the release PR's merge commit with the reviewed release
+    commit:
+
+    ```bash
+    git fetch --no-tags --no-prune --no-prune-tags origin main
+    git diff --exit-code <reviewed-release-sha> <release-merge-sha>
+    ```
+
+    The diff must be empty. Otherwise, stop and review the differences before
+    continuing. Use the PR's actual merge SHA, not a later commit on `main`.
+
+    A squash or rebase merge rewrites the release commit, so local `main`
+    cannot fast-forward. After verifying the trees match, confirm the working
+    tree is clean and local `main` has no unrelated work. While still on the
+    release branch, realign local `main` with the remote and switch to it:
+
+    ```bash
+    git status --short
+    git branch -f main origin/main
+    git switch main
+    ```
+
+    The status command must produce no output before you continue. Keep the
+    release branch as a reference to the original reviewed commit.
+
+    If the merge changed the commit SHA, recreate each new, unpublished local
+    annotated tag at the merge commit. First confirm that none of these tags
+    already exist on `origin`. For each tag:
+
+    ```bash
+    git tag -f -a <release-tag> <release-merge-sha> -m '<release-tag>'
+    git rev-parse '<release-tag>^{commit}'
+    ```
+
+    Confirm every tag resolves to the release merge SHA, then push only those
+    tags together:
+
+    ```bash
+    git push --atomic origin <release-tag-1> <release-tag-2>
+    ```
+
+    Supply the explicit tag list for this release. Never move or force-push a
+    remote release tag. Go modules may become available as soon as their tag
+    is pushed. Do not rerun `release:create` while completing this release,
+    because it can prune the unpublished local tags.
+
+1.  Publish from Buildkite.
+
+    Manually trigger the **SDK Release Pipeline** against the exact release
+    merge SHA used for the tags, not the current branch tip.
     The pipeline refreshes tags from `origin`, checks each registry first,
     skips versions already published, and publishes only versions missing from
     their registry. A publish step turns red instead of publishing if its tag
